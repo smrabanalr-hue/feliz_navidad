@@ -1,0 +1,832 @@
+/* Reset mínimo y contenedor a pantalla completa sin scroll ni reflows */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #030612;
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+#scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ==========================================================================
+ * CONTROLES DISCRETOS EN ESQUINA (CERO backdrop-filter ANIMADO)
+ * ========================================================================== */
+.corner-controls {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.corner-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 224, 166, 0.28);
+  border-radius: 999px;
+  background-color: rgba(8, 15, 32, 0.76);
+  color: rgba(255, 241, 214, 0.88);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 140ms ease, opacity 240ms ease;
+}
+
+.corner-btn:hover {
+  background-color: rgba(16, 28, 54, 0.92);
+  border-color: rgba(255, 224, 166, 0.6);
+  color: #fff6e3;
+}
+
+.corner-btn:active {
+  transform: scale(0.96);
+}
+
+.corner-btn:focus-visible {
+  border-color: #ffd98e;
+  box-shadow: 0 0 0 2px rgba(255, 217, 142, 0.35);
+}
+
+.corner-btn--letter {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  border-color: rgba(255, 198, 138, 0.42);
+  background-color: rgba(46, 18, 30, 0.78);
+}
+
+.corner-btn--letter.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.btn-icon {
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+
+/* ==========================================================================
+ * SOBRE FINAL INTERACTIVO CON ANIMACIÓN DE ROTURA Y APERTURA (GPU-ONLY)
+ * ========================================================================== */
+.envelope-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: clamp(46px, 9vh, 92px);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 680ms ease, visibility 680ms ease;
+}
+
+.envelope-layer.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.envelope-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  background: transparent;
+  border: 0;
+  padding: 12px 18px;
+  cursor: pointer;
+  outline: none;
+  pointer-events: none;
+  transform: translateY(34px) scale(0.84);
+  transition: transform 760ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
+}
+
+.envelope-layer.is-visible .envelope-btn {
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.envelope-btn:focus-visible .envelope-back {
+  box-shadow: 0 0 0 3px rgba(255, 222, 150, 0.75), 0 18px 38px rgba(0, 0, 0, 0.55);
+}
+
+.envelope-aura {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 290px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 214, 134, 0.34) 0%,
+    rgba(240, 128, 150, 0.14) 48%,
+    rgba(255, 214, 134, 0) 75%
+  );
+  transform: translate(-50%, -50%) scale(0.96);
+  pointer-events: none;
+  animation: auraPulse 3.2s ease-in-out infinite;
+}
+
+.envelope-scene {
+  position: relative;
+  width: 224px;
+  height: 144px;
+  perspective: 900px;
+  animation: envelopeFloat 3.4s ease-in-out infinite;
+  transition: transform 240ms ease;
+}
+
+.envelope-btn:hover .envelope-scene {
+  transform: translateY(-4px) scale(1.04);
+}
+
+/* Fondo e interior burdeos del sobre */
+.envelope-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: linear-gradient(165deg, #fbf0dc 0%, #ecd6b0 100%);
+  border: 1.5px solid rgba(224, 178, 98, 0.82);
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.52);
+  overflow: hidden;
+  z-index: 1;
+}
+
+.envelope-interior {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #6f172b 0%, #4b0d1c 56%, #ebd4ad 100%);
+  opacity: 0.96;
+}
+
+/* Carta interior doblada: queda oculta dentro del sobre y emerge al rasgarlo */
+.envelope-peek-letter {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 18px;
+  height: 112px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e6cc 100%);
+  border: 1px solid rgba(206, 165, 92, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+  transform: translateY(10px);
+  opacity: 0;
+}
+
+.peek-ornament {
+  color: #b77b2d;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.peek-line {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(145, 98, 58, 0.24);
+}
+
+.peek-line--short {
+  width: 56%;
+}
+
+.peek-line--mid {
+  width: 78%;
+}
+
+/* Bolsillo frontal del sobre (cubre la parte inferior de la carta interior) */
+.envelope-front-pocket {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.envelope-fold-left,
+.envelope-fold-right,
+.envelope-fold-bottom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.envelope-fold-left {
+  background: linear-gradient(135deg, #f3e0bf 0%, #e4c99c 100%);
+  clip-path: polygon(0 0, 52% 52%, 0 100%);
+  z-index: 1;
+}
+
+.envelope-fold-right {
+  background: linear-gradient(225deg, #f6e6c8 0%, #e0c292 100%);
+  clip-path: polygon(100% 0, 48% 52%, 100% 100%);
+  z-index: 1;
+}
+
+.envelope-fold-bottom {
+  background: linear-gradient(0deg, #eed4a8 0%, #faedd7 100%);
+  clip-path: polygon(0 100%, 50% 45%, 100% 100%);
+  border-top: 1px solid rgba(196, 152, 82, 0.35);
+  z-index: 2;
+}
+
+/* Tapa triangular superior con bisagra 3D */
+.envelope-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 88px;
+  background: linear-gradient(180deg, #fff4df 0%, #ebd1a4 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 94%);
+  transform-origin: top center;
+  transform: rotateX(0deg);
+  z-index: 5;
+  filter: drop-shadow(0 4px 5px rgba(42, 22, 10, 0.22));
+}
+
+/* Precinto rasgable de papel sobre la unión del sobre */
+.tear-strip {
+  position: absolute;
+  top: 57px;
+  width: 112px;
+  height: 32px;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0.94;
+}
+
+.tear-strip--left {
+  left: 0;
+  transform-origin: left center;
+}
+
+.tear-strip--right {
+  right: 0;
+  transform-origin: right center;
+}
+
+/* Sello de lacre rojo partido en dos mitades que se rompen al hacer clic */
+.wax-seal-wrap {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  pointer-events: none;
+}
+
+.wax-half {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 6px rgba(32, 6, 12, 0.45));
+}
+
+.seal-crack-flash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 62px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 246, 210, 0) 0%, #fffbe6 50%, rgba(255, 246, 210, 0) 100%);
+  transform: translate(-50%, -50%) scaleY(0.2);
+  opacity: 0;
+}
+
+.envelope-hint {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background-color: rgba(6, 12, 28, 0.72);
+  border: 1px solid rgba(255, 224, 166, 0.34);
+  color: #fff3da;
+  font-family: Georgia, "Palatino Linotype", serif;
+  font-style: italic;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  animation: hintBreath 2.6s ease-in-out infinite;
+  transition: opacity 240ms ease;
+}
+
+/* --- FASE DE ROTURA Y APERTURA DEL SOBRE (.is-tearing) --- */
+.envelope-layer.is-tearing .envelope-btn {
+  pointer-events: none;
+  cursor: default;
+}
+
+.envelope-layer.is-tearing .envelope-scene {
+  animation: envelopeCrackShake 420ms ease-out forwards;
+}
+
+.envelope-layer.is-tearing .envelope-hint {
+  opacity: 0;
+  animation: none;
+}
+
+.envelope-layer.is-tearing .seal-crack-flash {
+  animation: crackFlash 340ms ease-out forwards;
+}
+
+.envelope-layer.is-tearing .wax-half--left {
+  animation: waxBreakLeft 620ms cubic-bezier(0.22, 0.85, 0.32, 1) 70ms forwards;
+}
+
+.envelope-layer.is-tearing .wax-half--right {
+  animation: waxBreakRight 620ms cubic-bezier(0.22, 0.85, 0.32, 1) 70ms forwards;
+}
+
+.envelope-layer.is-tearing .tear-strip--left {
+  animation: stripRipLeft 580ms cubic-bezier(0.25, 0.9, 0.35, 1) 140ms forwards;
+}
+
+.envelope-layer.is-tearing .tear-strip--right {
+  animation: stripRipRight 580ms cubic-bezier(0.25, 0.9, 0.35, 1) 140ms forwards;
+}
+
+.envelope-layer.is-tearing .envelope-flap {
+  animation: flapOpen 520ms cubic-bezier(0.32, 0.82, 0.34, 1) 330ms forwards;
+}
+
+.envelope-layer.is-tearing .envelope-peek-letter {
+  z-index: 2;
+  animation: peekRise 640ms cubic-bezier(0.2, 0.9, 0.28, 1) 460ms forwards;
+}
+
+/* Desvanecimiento limpio del sobre al desplegar la carta central */
+.envelope-layer.is-opened {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 380ms ease, visibility 380ms ease;
+}
+
+.envelope-layer.is-opened .envelope-btn {
+  transform: translateY(28px) scale(0.92);
+}
+
+/* ==========================================================================
+ * CARTA CENTRAL DESPLEGADA (ALTA LEGIBILIDAD, ESTILO ROMÁNTICO CÁLIDO)
+ * ========================================================================== */
+.letter-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 460ms ease, visibility 460ms ease;
+}
+
+.letter-modal.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Oscurecimiento suave sin backdrop-filter para evitar lag sobre el canvas */
+.letter-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(10, 16, 36, 0.56) 0%,
+    rgba(2, 5, 14, 0.78) 100%
+  );
+}
+
+.letter-card {
+  position: relative;
+  width: min(590px, 100%);
+  max-height: 84vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 14px;
+  padding: clamp(28px, 4.6vw, 44px) clamp(24px, 5vw, 48px) clamp(24px, 4vw, 36px);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.72), transparent 52%),
+    linear-gradient(168deg, #fffbf2 0%, #f9edd6 55%, #f2dfc0 100%);
+  border: 1.5px solid rgba(214, 169, 92, 0.86);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 246, 224, 0.65) inset,
+    0 0 38px rgba(255, 206, 122, 0.22);
+  color: #3a2319;
+  transform: translateY(28px) scale(0.88);
+  opacity: 0;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 480ms ease;
+}
+
+.letter-modal.is-open .letter-card {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+/* Destello dorado sutil que recorre la carta al abrirse */
+.letter-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(255, 244, 204, 0.45) 50%,
+    rgba(255, 255, 255, 0) 80%
+  );
+  transform: translateX(-115%);
+  opacity: 0;
+}
+
+.letter-modal.is-open .letter-sheen {
+  animation: letterSheenSweep 1.15s ease-out 180ms forwards;
+}
+
+/* Detalles dorados en las cuatro esquinas del papel */
+.letter-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: rgba(196, 145, 68, 0.62);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.letter-corner--tl {
+  top: 12px;
+  left: 12px;
+  border-width: 1.5px 0 0 1.5px;
+  border-top-left-radius: 4px;
+}
+
+.letter-corner--tr {
+  top: 12px;
+  right: 12px;
+  border-width: 1.5px 1.5px 0 0;
+  border-top-right-radius: 4px;
+}
+
+.letter-corner--bl {
+  bottom: 12px;
+  left: 12px;
+  border-width: 0 0 1.5px 1.5px;
+  border-bottom-left-radius: 4px;
+}
+
+.letter-corner--br {
+  bottom: 12px;
+  right: 12px;
+  border-width: 0 1.5px 1.5px 0;
+  border-bottom-right-radius: 4px;
+}
+
+.letter-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(154, 106, 54, 0.34);
+  background: rgba(255, 250, 238, 0.72);
+  color: #6b412c;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 160ms ease, color 160ms ease, transform 140ms ease;
+}
+
+.letter-close-btn:hover {
+  background: rgba(176, 46, 66, 0.14);
+  color: #8f1d32;
+}
+
+.letter-close-btn:active {
+  transform: scale(0.92);
+}
+
+.letter-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.letter-rule {
+  flex: 1;
+  max-width: 110px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(196, 144, 68, 0), rgba(196, 144, 68, 0.72), rgba(196, 144, 68, 0));
+}
+
+.letter-emblem {
+  color: #b52b42;
+  font-size: 14px;
+  letter-spacing: 0.25em;
+}
+
+.letter-content {
+  user-select: text;
+}
+
+.letter-text {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: clamp(16.5px, 2.15vw, 19.5px);
+  line-height: 1.78;
+  color: #3a2319;
+  text-align: center;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 640ms ease 180ms, transform 640ms ease 180ms;
+}
+
+.letter-modal.is-open .letter-text {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.letter-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.letter-mini-seal {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #dc435c 0%, #9f1b32 62%, #6d0f20 100%);
+  color: #ffe8ba;
+  font-size: 14px;
+  border: 1px solid rgba(246, 206, 134, 0.7);
+  box-shadow: 0 4px 10px rgba(72, 14, 24, 0.32);
+}
+
+/* ==========================================================================
+ * KEYFRAMES (SOLO transform Y opacity)
+ * ========================================================================== */
+@keyframes auraPulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes envelopeFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes hintBreath {
+  0%, 100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes envelopeCrackShake {
+  0% {
+    transform: translateX(0) scale(1);
+  }
+  18% {
+    transform: translateX(-5px) rotate(-1.6deg) scale(1.03);
+  }
+  36% {
+    transform: translateX(5px) rotate(1.6deg) scale(1.04);
+  }
+  56% {
+    transform: translateX(-2px) rotate(-0.6deg) scale(1.02);
+  }
+  100% {
+    transform: translateX(0) rotate(0deg) scale(1.02);
+  }
+}
+
+@keyframes crackFlash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleY(0.2);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleY(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleY(1.5);
+  }
+}
+
+@keyframes waxBreakLeft {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  35% {
+    transform: translate(-18px, -10px) rotate(-18deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-54px, 34px) rotate(-52deg) scale(0.72);
+    opacity: 0;
+  }
+}
+
+@keyframes waxBreakRight {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  35% {
+    transform: translate(18px, -10px) rotate(20deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(56px, 34px) rotate(56deg) scale(0.72);
+    opacity: 0;
+  }
+}
+
+@keyframes stripRipLeft {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 0.94;
+  }
+  40% {
+    transform: translate(-16px, -6px) rotate(-9deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-64px, 24px) rotate(-28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes stripRipRight {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 0.94;
+  }
+  40% {
+    transform: translate(16px, -6px) rotate(9deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(64px, 24px) rotate(28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes flapOpen {
+  0% {
+    transform: rotateX(0deg);
+    z-index: 5;
+  }
+  45% {
+    z-index: 5;
+  }
+  100% {
+    transform: rotateX(-172deg);
+    z-index: 1;
+  }
+}
+
+@keyframes peekRise {
+  0% {
+    transform: translateY(10px) scale(0.98);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  68% {
+    transform: translateY(-78px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-116px) scale(1.14);
+    opacity: 0;
+  }
+}
+
+@keyframes letterSheenSweep {
+  0% {
+    transform: translateX(-115%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(115%);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .corner-controls {
+    right: 12px;
+    bottom: 12px;
+    gap: 8px;
+  }
+
+  .corner-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .envelope-scene {
+    width: 196px;
+    height: 126px;
+  }
+
+  .envelope-flap {
+    height: 77px;
+  }
+
+  .tear-strip {
+    top: 49px;
+    width: 98px;
+    height: 28px;
+  }
+
+  .wax-seal-wrap {
+    top: 64px;
+    width: 50px;
+    height: 50px;
+  }
+
+  .envelope-hint {
+    font-size: 12.5px;
+  }
+
+  .letter-card {
+    padding: 26px 20px 22px;
+  }
+}

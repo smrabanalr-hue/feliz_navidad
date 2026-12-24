@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Feliz Navidad mi amor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="stage" aria-label="Escena navideña animada">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <!-- Capa interactiva final: sobre sellado que se rompe al seleccionarlo -->
+    <div id="envelopeLayer" class="envelope-layer" aria-hidden="true">
+      <button
+        id="envelopeBtn"
+        class="envelope-btn"
+        type="button"
+        aria-label="Abrir carta navideña"
+      >
+        <span class="envelope-aura" aria-hidden="true"></span>
+
+        <span class="envelope-scene" aria-hidden="true">
+          <!-- Fondo e interior burdeos del sobre -->
+          <span class="envelope-back">
+            <span class="envelope-interior"></span>
+          </span>
+
+          <!-- Carta interior que permanece dentro del bolsillo y emerge al abrir -->
+          <span class="envelope-peek-letter">
+            <span class="peek-ornament">✦</span>
+            <span class="peek-line peek-line--short"></span>
+            <span class="peek-line"></span>
+            <span class="peek-line"></span>
+            <span class="peek-line peek-line--mid"></span>
+          </span>
+
+          <!-- Bolsillo frontal del sobre (tapa la parte baja de la carta interior) -->
+          <span class="envelope-front-pocket">
+            <span class="envelope-fold-left"></span>
+            <span class="envelope-fold-right"></span>
+            <span class="envelope-fold-bottom"></span>
+          </span>
+
+          <!-- Tapa superior del sobre -->
+          <span class="envelope-flap"></span>
+
+          <!-- Precinto de papel rasgable (se rompe en dos mitades dentadas) -->
+          <svg class="tear-strip tear-strip--left" viewBox="0 0 120 34" width="120" height="34">
+            <path
+              d="M2,10 L108,10 L103,14 L111,18 L104,22 L110,26 L2,26 Z"
+              fill="#f3e1bd"
+              stroke="#d4aa5a"
+              stroke-width="1.2"
+            />
+            <line x1="8" y1="18" x2="100" y2="18" stroke="#c89742" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
+          </svg>
+          <svg class="tear-strip tear-strip--right" viewBox="0 0 120 34" width="120" height="34">
+            <path
+              d="M12,10 L118,10 L118,26 L14,26 L8,22 L15,18 L7,14 Z"
+              fill="#f3e1bd"
+              stroke="#d4aa5a"
+              stroke-width="1.2"
+            />
+            <line x1="18" y1="18" x2="112" y2="18" stroke="#c89742" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
+          </svg>
+
+          <!-- Sello de lacre dividido en dos piezas encajadas que se quiebran al abrir -->
+          <span class="wax-seal-wrap">
+            <svg class="wax-half wax-half--left" viewBox="0 0 64 64" width="64" height="64">
+              <defs>
+                <radialGradient id="waxGradL" cx="38%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#e34762" />
+                  <stop offset="55%" stop-color="#a81d34" />
+                  <stop offset="100%" stop-color="#6b0e1e" />
+                </radialGradient>
+              </defs>
+              <path
+                d="M32,4 C17,4 5,16 5,32 C5,48 17,60 32,60 L29,48 L35,38 L28,28 L34,18 L30,10 Z"
+                fill="url(#waxGradL)"
+                stroke="#f5c97a"
+                stroke-width="1.3"
+              />
+              <path
+                d="M31.5,25 C28.5,21 21.5,21.5 21.5,27.5 C21.5,33 27.5,37.2 31.2,40.4 L31.2,37 L29,28 Z"
+                fill="#ffe6b5"
+                opacity="0.92"
+              />
+            </svg>
+            <svg class="wax-half wax-half--right" viewBox="0 0 64 64" width="64" height="64">
+              <defs>
+                <radialGradient id="waxGradR" cx="38%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#e34762" />
+                  <stop offset="55%" stop-color="#a81d34" />
+                  <stop offset="100%" stop-color="#6b0e1e" />
+                </radialGradient>
+              </defs>
+              <path
+                d="M32,4 L30,10 L34,18 L28,28 L35,38 L29,48 L32,60 C47,60 59,48 59,32 C59,16 47,4 32,4 Z"
+                fill="url(#waxGradR)"
+                stroke="#f5c97a"
+                stroke-width="1.3"
+              />
+              <path
+                d="M32.2,25 C35.2,21 42.2,21.5 42.2,27.5 C42.2,33 36.2,37.2 32.2,40.6 L35,38 L30,28 Z"
+                fill="#ffe6b5"
+                opacity="0.92"
+              />
+            </svg>
+            <span class="seal-crack-flash"></span>
+          </span>
+        </span>
+
+        <span class="envelope-hint">Toca el sobre para romperlo y abrir tu carta</span>
+      </button>
+    </div>
+
+    <!-- Carta central desplegada tras romper y abrir el sobre -->
+    <div
+      id="letterModal"
+      class="letter-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Carta navideña"
+      aria-hidden="true"
+    >
+      <div class="letter-backdrop" id="letterBackdrop"></div>
+
+      <article class="letter-card">
+        <span class="letter-corner letter-corner--tl" aria-hidden="true"></span>
+        <span class="letter-corner letter-corner--tr" aria-hidden="true"></span>
+        <span class="letter-corner letter-corner--bl" aria-hidden="true"></span>
+        <span class="letter-corner letter-corner--br" aria-hidden="true"></span>
+        <span class="letter-sheen" aria-hidden="true"></span>
+
+        <button
+          id="closeLetterBtn"
+          class="letter-close-btn"
+          type="button"
+          title="Cerrar carta"
+          aria-label="Cerrar carta y ver la escena"
+        >
+          ×
+        </button>
+
+        <header class="letter-header" aria-hidden="true">
+          <span class="letter-rule"></span>
+          <span class="letter-emblem">✦ ♥ ✦</span>
+          <span class="letter-rule"></span>
+        </header>
+
+        <div class="letter-content">
+          <p class="letter-text">
+            Buenos amor esta es nuestra segunda navidad, quizas no estando juntos pero si siendo pareja, un día pasaremos navidad con nuestra familia formada, el regalo mas bonito que he obtenido en cada año desde que somos pareja es haberte encontrado en el momento menos imaginado, pero en el mejor para saber que eres perfecta para mi, gracias por el apoyo incondicional, por todas esas risas a tu lado, por sacar mi mejor version y por querer verme mejor cada día, Te amo mucho, Feliz navidad preciosa.
+          </p>
+        </div>
+
+        <footer class="letter-footer" aria-hidden="true">
+          <span class="letter-mini-seal">♥</span>
+        </footer>
+      </article>
+    </div>
+
+    <!-- Controles discretos en esquina inferior derecha -->
+    <div class="corner-controls">
+      <button
+        id="openLetterCornerBtn"
+        class="corner-btn corner-btn--letter"
+        type="button"
+        title="Ver carta"
+        aria-label="Volver a abrir la carta"
+      >
+        <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <path
+            d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 2v.4l8 4.8 8-4.8V8H4zm16 8v-5.3l-7.49 4.5a1 1 0 0 1-1.02 0L4 10.7V16h16z"
+            fill="currentColor"
+          />
+        </svg>
+        <span>Ver carta</span>
+      </button>
+
+      <button
+        id="replayBtn"
+        class="corner-btn"
+        type="button"
+        title="Repetir la secuencia"
+        aria-label="Repetir la secuencia navideña"
+      >
+        <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <path
+            d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
+            fill="currentColor"
+          />
+        </svg>
+        <span>Repetir</span>
+      </button>
+    </div>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
